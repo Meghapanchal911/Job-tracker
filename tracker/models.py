@@ -22,7 +22,29 @@ class Application(models.Model):
     notes = models.TextField(blank=True)
     created_at = models.DateTimeField(auto_now_add= True)
     
+    class Status(models.TextChoices):
+        WISHLIST = "wishlist", "Wishlist"
+        APPLIED = "applied", "Applied"
+        SCREENING = "screening", "Screening"
+        INTERVIEW = "interview", "Interview"
+        OFFER = "offer", "Offer"
+        REJECTED = "rejected", "Rejected"
+        WITHDRAWN = "withdrawn", "Withdrawn"
+
+    status = models.CharField(max_length=20, choices=Status.choices, default=Status.WISHLIST)
+
     def __str__(self):
         return f"{self.role} at {self.company}"
 
+class StatusHistory(models.Model):
+    application= models.ForeignKey(Application ,on_delete= models.CASCADE, related_name="history")
+    old_status = models.CharField(max_length=20,blank = True)
+    new_status = models.CharField(max_length=20)
+    changed_at =  models.DateTimeField(auto_now_add= True)
+
+    class Meta:
+        ordering = ["-changed_at"]
+        
+    def __str__(self):
+        return f"{self.old_status} -> {self.new_status}"
     
