@@ -3,6 +3,12 @@ from rest_framework import viewsets
 from .models import Company, Application, StatusHistory
 from .serializers import CompanySerializer, ApplicationSerializer
 from .filters import ApplicationFilter
+from django.db.models import Count
+from rest_framework.decorators import action
+from rest_framework.response import Response
+
+RESPONSE_STATUSES = ["screening", "interview", "offer", "rejected"]
+
 # Create your views here.
 class CompanyViewSet(viewsets.ModelViewSet):
     serializer_class= CompanySerializer
@@ -40,3 +46,37 @@ class ApplicationViewSet(viewsets.ModelViewSet):
                 old_status= old_status,
                 new_status= application.status,
             )
+
+    @action(detail=False, methods=["get"])
+    def stats(self, request):
+        qs = self.get_queryset()
+        total = qs.count()
+        by_status = dict(
+            qs.values_list("status").annotate(n=Count("id"))
+        )
+        applied = qs.exclude(status="wishlist").count()
+
+        responded = (
+        qs.filter(history__new_status__in=RESPONSE_STATUSES)
+        .distinct()
+        .count()
+        )
+
+        if applied >= 1:
+            response_rate = round(responded/applied*100, 1)
+        else: 
+            response_rate = 0
+
+        days = []
+        for app in qs.filter(applied_date__isnull=False).distinct():
+            first= (
+                app.history.filter(new_status__in=RESPONSE_STATUSES)
+                .order_by("changed_at")
+                .first()
+            )
+            if first:
+                days.append((first.changed_at.date() - app.applied_date).days)
+        print(days)
+        avg_days = round(sum(days) / len(days), 1) if days else None
+
+        return Response({"total": total, "by_status": by_status,"response_rate": response_rate,"avg_days_to_response": avg_days})
