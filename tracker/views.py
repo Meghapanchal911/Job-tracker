@@ -1,7 +1,7 @@
 from django.shortcuts import render
 from rest_framework import viewsets
-from .models import Company, Application, StatusHistory
-from .serializers import CompanySerializer, ApplicationSerializer
+from .models import Company, Application, StatusHistory, Contact
+from .serializers import CompanySerializer, ApplicationSerializer , ContactSerializer
 from .filters import ApplicationFilter
 from django.db.models import Count
 from rest_framework.decorators import action
@@ -80,3 +80,10 @@ class ApplicationViewSet(viewsets.ModelViewSet):
         avg_days = round(sum(days) / len(days), 1) if days else None
 
         return Response({"total": total, "by_status": by_status,"response_rate": response_rate,"avg_days_to_response": avg_days})
+
+
+class ContactViewSet(viewsets.ModelViewSet):
+    serializer_class = ContactSerializer
+
+    def get_queryset(self):
+        return Contact.objects.filter(company__user= self.request.user)

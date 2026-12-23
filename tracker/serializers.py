@@ -1,5 +1,5 @@
 from rest_framework import serializers
-from .models import Company,Application,StatusHistory
+from .models import Company,Application,StatusHistory,Contact
 from .transitions import ALLOWED_TRANSITIONS
 
 class CompanySerializer(serializers.ModelSerializer):
@@ -38,3 +38,13 @@ class ApplicationSerializer(serializers.ModelSerializer):
                 f"Cannot move from {current} to {new_status}."
             )
         return new_status
+
+class ContactSerializer(serializers.ModelSerializer):
+    class Meta:
+        model = Contact
+        fields = ["id","company","name","email","role"]
+    
+    def validate_company(self,company):
+        if company.user!= self.context["request"].user:
+            raise serializers.ValidationError("Company not found.")
+        return company
