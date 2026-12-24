@@ -1,5 +1,5 @@
 from rest_framework import serializers
-from .models import Company,Application,StatusHistory,Contact
+from .models import Company,Application,StatusHistory,Contact,Reminder 
 from .transitions import ALLOWED_TRANSITIONS
 
 class CompanySerializer(serializers.ModelSerializer):
@@ -48,3 +48,13 @@ class ContactSerializer(serializers.ModelSerializer):
         if company.user!= self.context["request"].user:
             raise serializers.ValidationError("Company not found.")
         return company
+
+class ReminderSerializer(serializers.ModelSerializer):
+    class Meta:
+        model = Reminder
+        fields = ["id","application","due_date","note","done"]
+
+        def validate_application(self, application):
+            if application.user != self.context["request"].user:
+                raise serializers.ValidationError("Application not found.")
+            return application

@@ -1,7 +1,7 @@
 from django.shortcuts import render
 from rest_framework import viewsets
-from .models import Company, Application, StatusHistory, Contact
-from .serializers import CompanySerializer, ApplicationSerializer , ContactSerializer
+from .models import Company, Application, StatusHistory, Contact,Reminder
+from .serializers import CompanySerializer, ApplicationSerializer , ContactSerializer , ReminderSerializer
 from .filters import ApplicationFilter
 from django.db.models import Count
 from rest_framework.decorators import action
@@ -87,3 +87,10 @@ class ContactViewSet(viewsets.ModelViewSet):
 
     def get_queryset(self):
         return Contact.objects.filter(company__user= self.request.user)
+
+class ReminderViewSet(viewsets.ModelViewSet):
+    serializer_class = ReminderSerializer
+    filterset_fields = ["done","application"]
+    
+    def get_queryset(self):
+        return Reminder.objects.filter(application__user=self.request.user)

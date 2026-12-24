@@ -56,3 +56,15 @@ class Contact(models.Model):
 
     def __str__(self):
         return self.name
+
+class Reminder(models.Model):
+    application=  models.ForeignKey(Application , on_delete=models.CASCADE,related_name= "reminders")
+    due_date = models.DateField()
+    note = models.CharField(max_length= 255, blank= True)
+    done = models.BooleanField(default=False)
+
+    class meta:
+        ordering = ["due_date"]
+
+    def __str__(self):
+        return f"{self.application} - {self.due_date}"
