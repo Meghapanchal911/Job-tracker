@@ -58,7 +58,7 @@ class Contact(models.Model):
         return self.name
 
 class Reminder(models.Model):
-    application=  models.ForeignKey(Application , on_delete=models.CASCADE,related_name= "reminders")
+    application =  models.ForeignKey(Application , on_delete=models.CASCADE,related_name= "reminders")
     due_date = models.DateField()
     note = models.CharField(max_length= 255, blank= True)
     done = models.BooleanField(default=False)
