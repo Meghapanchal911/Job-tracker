@@ -6,6 +6,8 @@ from .filters import ApplicationFilter
 from django.db.models import Count
 from rest_framework.decorators import action
 from rest_framework.response import Response
+from datetime import timedelta
+from django.utils import timezone
 
 RESPONSE_STATUSES = ["screening", "interview", "offer", "rejected"]
 
@@ -46,6 +48,12 @@ class ApplicationViewSet(viewsets.ModelViewSet):
                 old_status= old_status,
                 new_status= application.status,
             )
+            if application.status == "applied":
+                Reminder.objects.create(
+                    application= application,
+                    due_date = timezone.localdate() + timedelta(days=7),
+                    note = "Follow up on your application"
+                )
 
     @action(detail=False, methods=["get"])
     def stats(self, request):
