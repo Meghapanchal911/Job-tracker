@@ -1,3 +1,5 @@
+import pandas as pd
+from django.http import HttpResponse
 from django.shortcuts import render
 from rest_framework import viewsets
 from .models import Company, Application, StatusHistory, Contact,Reminder
@@ -55,6 +57,25 @@ class ApplicationViewSet(viewsets.ModelViewSet):
                     note = "Follow up on your application"
                 )
 
+    @action(detail=False, methods=["get"], url_path="export")
+    def export_csv(self, request):
+        qs = self.filter_queryset(self.get_queryset())
+
+        rows = qs.values(
+            "id", "company__name", "role", "status", "job_url",
+            "salary_min", "salary_max", "source", "applied_date", "notes",
+        )
+        df = pd.DataFrame(list(rows))
+        df = df.rename(columns={"company__name": "company"})
+        if not df.empty:
+           df = df.astype({"salary_min": "Int64", "salary_max": "Int64"})
+
+
+        response = HttpResponse(content_type="text/csv")
+        response["Content-Disposition"] = 'attachment; filename="applications.csv"'
+        df.to_csv(response, index=False)
+        return response
+
     @action(detail=False, methods=["get"])
     def stats(self, request):
         qs = self.get_queryset()
@@ -65,31 +86,34 @@ class ApplicationViewSet(viewsets.ModelViewSet):
         applied = qs.exclude(status="wishlist").count()
 
         responded = (
-        qs.filter(history__new_status__in=RESPONSE_STATUSES)
-        .distinct()
-        .count()
+            qs.filter(history__new_status__in=RESPONSE_STATUSES)
+            .distinct()
+            .count()
         )
 
         if applied >= 1:
-            response_rate = round(responded/applied*100, 1)
-        else: 
+            response_rate = round(responded / applied * 100, 1)
+        else:
             response_rate = 0
 
         days = []
         for app in qs.filter(applied_date__isnull=False).distinct():
-            first= (
+            first = (
                 app.history.filter(new_status__in=RESPONSE_STATUSES)
                 .order_by("changed_at")
                 .first()
             )
             if first:
                 days.append((first.changed_at.date() - app.applied_date).days)
-        print(days)
+
         avg_days = round(sum(days) / len(days), 1) if days else None
 
-        return Response({"total": total, "by_status": by_status,"response_rate": response_rate,"avg_days_to_response": avg_days})
-
-
+        return Response({
+            "total": total,
+            "by_status": by_status,
+            "response_rate": response_rate,
+            "avg_days_to_response": avg_days,
+        })
 class ContactViewSet(viewsets.ModelViewSet):
     serializer_class = ContactSerializer
 
