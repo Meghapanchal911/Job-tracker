@@ -26,6 +26,23 @@ class StatusTransitionTests(APITestCase):
         response = self.client.patch(
             f"/api/applications/{self.app.id}/", {"status": "applied"}, format="json"
         )
-        entry = self.app.history.first()
         self.assertEqual(response.status_code, 200)
         self.assertEqual(self.app.history.count(), 1)
+class PrivacyTests(APITestCase):
+    def setUp(self):
+        self.user1 = User.objects.create_user(username="user1", password="Pass12345!")
+        self.user2 = User.objects.create_user(username="user2", password="Pass12345!")
+        company = Company.objects.create(user=self.user2, name="Secret Corp")
+        self.other_app = Application.objects.create(
+            user=self.user2, company=company, role="Hidden Role"
+        )
+        self.client.force_authenticate(user=self.user1)
+
+    def test_cannot_see_another_users_application(self):
+       response = self.client.get(f"/api/applications/{self.other_app.id}/")
+       self.assertEqual(response.status_code,404)
+
+    def test_list_does_not_include_other_users_applications(self):
+        response = self.client.get("/api/applications/")
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.data["results"], [])
