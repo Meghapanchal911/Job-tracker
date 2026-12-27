@@ -11,6 +11,7 @@ from rest_framework.response import Response
 from datetime import timedelta
 from django.utils import timezone
 
+VALID_STATUSES = [choice[0] for choice in Application.Status.choices]
 RESPONSE_STATUSES = ["screening", "interview", "offer", "rejected"]
 
 # Create your views here.
@@ -75,6 +76,56 @@ class ApplicationViewSet(viewsets.ModelViewSet):
         response["Content-Disposition"] = 'attachment; filename="applications.csv"'
         df.to_csv(response, index=False)
         return response
+    
+    @action(detail=False, methods=["post"], url_path="import")
+    def import_csv(self, request):
+        file = request.FILES.get("file")
+        if not file:
+            return Response({"error": "Upload a CSV as 'file'."}, status=400)
+
+        df = pd.read_csv(file)
+        df = df.astype(object).where(df.notna(), None)
+        created = 0
+        errors = []
+
+        for index, row in df.iterrows():
+            line = index + 2   # +2: header is line 1, and index starts at 0
+
+            company_name = (row.get("company") or "").strip()
+            role = (row.get("role") or "").strip()
+            status = (row.get("status") or "wishlist").strip().lower()
+
+            if not company_name or not role:
+                errors.append({"row": line, "error": "company and role are required"})
+                continue
+            if status not in VALID_STATUSES:
+                errors.append({"row": line, "error": f"invalid status '{status}'"})
+                continue
+            company = Company.objects.filter(
+                user=request.user, name=company_name
+            ).first()
+            if company is None:
+                company = Company.objects.create(
+                    user=request.user, name=company_name
+                )
+            
+            application = Application.objects.create(
+                user=request.user,
+                company=company,
+                role=role,
+                status=status,
+                job_url=row.get("job_url") or "",
+                salary_min=int(row["salary_min"]) if row.get("salary_min") is not None else None,
+                salary_max=int(row["salary_max"]) if row.get("salary_max") is not None else None,
+                source=row.get("source") or "",
+                notes=row.get("notes") or "",
+            )
+            StatusHistory.objects.create(
+                application=application, old_status="", new_status=status
+            )
+            created += 1
+
+        return Response({"created": created, "errors": errors})
 
     @action(detail=False, methods=["get"])
     def stats(self, request):

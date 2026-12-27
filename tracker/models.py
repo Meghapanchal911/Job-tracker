@@ -7,6 +7,10 @@ class Company(models.Model):
     name = models.CharField(max_length=200)
     website = models.URLField(blank=True)
 
+    class Meta:
+        constraints = [
+            models.UniqueConstraint(fields=["user", "name"], name="unique_company_per_user")
+        ]
     def __str__(self):
         return self.name
 
