@@ -87,6 +87,7 @@ class ApplicationViewSet(viewsets.ModelViewSet):
         df = df.astype(object).where(df.notna(), None)
         created = 0
         errors = []
+        skipped = 0
 
         for index, row in df.iterrows():
             line = index + 2   # +2: header is line 1, and index starts at 0
@@ -108,7 +109,15 @@ class ApplicationViewSet(viewsets.ModelViewSet):
                 company = Company.objects.create(
                     user=request.user, name=company_name
                 )
-            
+            if Application.objects.filter(
+                user=request.user,
+                company=company,
+                role=role,
+                applied_date=row.get("applied_date"),
+            ).exists():
+                skipped += 1
+                continue
+
             application = Application.objects.create(
                 user=request.user,
                 company=company,
@@ -125,7 +134,7 @@ class ApplicationViewSet(viewsets.ModelViewSet):
             )
             created += 1
 
-        return Response({"created": created, "errors": errors})
+        return Response({"created": created, "skipped": skipped, "errors": errors})
 
     @action(detail=False, methods=["get"])
     def stats(self, request):
